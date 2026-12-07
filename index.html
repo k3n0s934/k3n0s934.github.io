@@ -1,1 +1,33 @@
-placeholder
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10090f">
+  <meta name="description" content="Welcome to Mozzie's pink-and-black arcade. Play Pong against AI or a friend.">
+  <title>Mozzie's Arcade</title>
+  <style>
+    :root { color-scheme: dark; --bg:#10090f; --pink:#ff4fa3; --light:#ff9bcc; --text:#fff3fa; --muted:#c4aeba; --line:#48253a; }
+    * { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--text); font-family:Arial,sans-serif; }
+    a { color:inherit; text-decoration:none; } .shell { width:min(1000px,calc(100% - 40px)); margin:auto; }
+    header { border-bottom:1px solid var(--line); background:#130b12; } nav { min-height:70px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    .brand { color:var(--pink); font-weight:900; letter-spacing:.14em; } .navlinks { display:flex; gap:22px; color:var(--muted); }
+    .hero { min-height:440px; display:flex; align-items:center; background:radial-gradient(ellipse at 80% 45%,#58213f 0,transparent 45%),linear-gradient(120deg,#1c1019,#10090f 70%); }
+    .hero-copy { padding:70px 0; } .eyebrow { color:var(--pink); font-size:.75rem; font-weight:800; letter-spacing:.2em; text-transform:uppercase; }
+    h1 { margin:18px 0; font-size:clamp(3.5rem,10vw,7rem); line-height:.9; text-transform:uppercase; } h1 span { display:block; color:var(--pink); }
+    p { max-width:620px; color:#e0cbd7; line-height:1.8; } .button { display:inline-flex; margin-top:14px; padding:14px 22px; border-radius:4px; background:var(--pink); color:#160b12; font-weight:800; }
+    .section { padding:60px 0; } h2 { font-size:clamp(2rem,5vw,3rem); text-transform:uppercase; }
+    .card { max-width:600px; padding:26px; border:1px solid var(--line); background:linear-gradient(135deg,#291523,#160e15); }
+    .card h3 { margin:10px 0; color:var(--light); font-size:1.6rem; } footer { padding:22px 0; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+    @media(max-width:600px) { .navlinks { gap:12px; font-size:.9rem; } .hero { min-height:400px; } }
+  </style>
+</head>
+<body>
+  <header><nav class="shell" aria-label="Main navigation"><a class="brand" href="index.html">MOZZIE'S ARCADE</a><div class="navlinks"><a href="#about">About</a><a href="pong.html">Mozzie Pong</a></div></nav></header>
+  <main>
+    <section class="hero"><div class="shell hero-copy"><div class="eyebrow">Arcade // Ready to play</div><h1>Welcome to<span>Mozzie's Arcade.</span></h1><p>Pick your mode and step onto the Pong court. Challenge the AI solo or bring a friend for a head-to-head match.</p><a class="button" href="pong.html">PLAY MOZZIE PONG →</a></div></section>
+    <section class="section shell" id="about"><div class="eyebrow">Game modes // Your call</div><h2>One court. Two ways to play.</h2><p><strong>Vs AI:</strong> Use W/S or move your mouse to control your paddle. <strong>Two players:</strong> Player 1 uses W/S or the mouse, and Player 2 uses the up/down arrows.</p><article class="card"><div class="eyebrow">Arcade // Live</div><h3>Mozzie Pong</h3><p>Play to seven, catch falling power-ups, and dodge the random walls.</p><a class="button" href="pong.html">ENTER THE COURT →</a></article></section>
+  </main>
+  <footer><div class="shell">Mozzie's Arcade · <a href="pong.html">Play Mozzie Pong</a></div></footer>
+</body>
+</html>
