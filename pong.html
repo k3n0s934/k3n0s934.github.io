@@ -3,38 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101510">
-  <meta name="description" content="Play Mozzie-green Pong against the AI or a friend.">
-  <title>Pong // Mozzie Arcade</title>
+  <meta name="theme-color" content="#10090f">
+  <meta name="description" content="Play pink-and-black Pong against the AI or a friend. The ball speeds up after every hit.">
+  <title>Pong // Pink Arcade</title>
   <style>
-    :root { color-scheme:dark; --bg:#101510; --panel:#191f19; --green:#a5f257; --text:#f1f5ec; --muted:#a3ad9c; }
+    :root { color-scheme:dark; --bg:#10090f; --panel:#1b1119; --pink:#ff4fa3; --pink-light:#ff9bcc; --text:#fff3fa; --muted:#c4aeba; }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:var(--text); background:radial-gradient(ellipse at 50% 0%,#293a25 0,transparent 55%),var(--bg); font-family:Arial,sans-serif; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:var(--text); background:radial-gradient(ellipse at 50% 0%,#462039 0,transparent 55%),var(--bg); font-family:Arial,sans-serif; }
     main { width:min(900px,100%); }
     header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:18px; }
-    h1 { margin:0; color:var(--green); font-size:clamp(2rem,7vw,3.8rem); letter-spacing:.12em; }
-    a,button { color:var(--bg); background:var(--green); border:0; border-radius:5px; padding:12px 16px; font:inherit; font-weight:800; text-decoration:none; cursor:pointer; }
-    a:hover,button:hover { background:#c1ff7f; }
-    .board { padding:clamp(12px,3vw,24px); background:rgba(15,20,15,.9); border:1px solid #53634b; border-radius:12px; box-shadow:0 20px 70px #0008; }
+    h1 { margin:0; color:var(--pink); font-size:clamp(2rem,7vw,3.8rem); letter-spacing:.12em; }
+    a,button { color:var(--bg); background:var(--pink); border:0; border-radius:5px; padding:12px 16px; font:inherit; font-weight:800; text-decoration:none; cursor:pointer; }
+    a:hover,button:hover { background:var(--pink-light); }
+    .board { padding:clamp(12px,3vw,24px); background:rgba(17,10,16,.94); border:1px solid #713653; border-radius:12px; box-shadow:0 20px 70px #0009; }
     .scoreline { display:flex; justify-content:center; align-items:center; gap:24px; margin:0 0 14px; font-size:clamp(1.5rem,5vw,2.4rem); font-weight:800; }
-    .scoreline span { min-width:48px; text-align:center; color:var(--green); }
-    canvas { display:block; width:100%; aspect-ratio:16/9; background:#0b100c; border:1px solid #52634a; border-radius:6px; touch-action:none; }
+    .scoreline span { min-width:48px; text-align:center; color:var(--pink); }
+    canvas { display:block; width:100%; aspect-ratio:16/9; background:#0b080c; border:1px solid #713653; border-radius:6px; touch-action:none; }
     .settings { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:12px; margin-top:16px; }
     label { color:var(--muted); font-weight:700; }
-    select { padding:11px 14px; border:1px solid #53634b; border-radius:5px; background:#191f19; color:var(--text); font:inherit; }
+    select { padding:11px 14px; border:1px solid #713653; border-radius:5px; background:#1b1119; color:var(--text); font:inherit; }
     .help { margin:14px 0 0; color:var(--muted); line-height:1.6; text-align:center; }
     .touch-controls { display:flex; justify-content:center; gap:10px; margin-top:12px; }
     .touch-controls button { min-width:68px; font-size:1.2rem; touch-action:none; }
-    #status { min-height:1.4em; margin:12px 0 0; color:var(--green); text-align:center; font-weight:700; }
+    #status { min-height:1.4em; margin:12px 0 0; color:var(--pink-light); text-align:center; font-weight:700; }
     @media(max-width:520px) { header { align-items:flex-start; flex-direction:column; } .settings { flex-direction:column; } }
   </style>
 </head>
 <body>
   <main>
-    <header><h1>MOZZIE PONG</h1><a href="index.html">← HOME</a></header>
+    <header><h1>PINK PONG</h1><a href="index.html">← HOME</a></header>
     <section class="board" aria-label="Pong game">
       <div class="scoreline" aria-label="Score"><span id="playerScore">0</span><small>—</small><span id="opponentScore">0</span></div>
-      <canvas id="game" width="800" height="450" aria-label="Pong game. Player 1 uses W and S. Player 2 or the AI uses the up and down arrow keys. First to seven wins."></canvas>
+      <canvas id="game" width="800" height="450" aria-label="Pong game. Player 1 uses W and S. Player 2 or the AI uses the up and down arrow keys. The ball gets faster after every paddle hit. First to seven wins."></canvas>
       <div class="settings">
         <label for="mode">Game mode</label>
         <select id="mode"><option value="ai">1 player vs AI</option><option value="two">2 players</option></select>
@@ -55,63 +55,76 @@
       const instructions = document.getElementById('instructions');
       const playerScoreEl = document.getElementById('playerScore');
       const opponentScoreEl = document.getElementById('opponentScore');
-      const W = canvas.width, H = canvas.height, paddleH = 88, paddleW = 12, radius = 8, winningScore = 7;
-      const player = { x:25, y:H/2-paddleH/2, score:0 };
-      const opponent = { x:W-25-paddleW, y:H/2-paddleH/2, score:0 };
-      const ball = { x:W/2, y:H/2, vx:5, vy:3 };
-      const keys = new Set();
-      let running = false, touchDirection = 0, lastTime = 0, animation;
-      function resetBall(direction) { ball.x=W/2; ball.y=H/2; ball.vx=5*direction; ball.vy=(Math.random()*4-2)||2; }
+      const W=canvas.width, H=canvas.height, paddleH=88, paddleW=12, radius=8, winningScore=7;
+      const startSpeed=5, speedGain=1.06, maxSpeed=13;
+      const player={x:25,y:H/2-paddleH/2,score:0};
+      const opponent={x:W-25-paddleW,y:H/2-paddleH/2,score:0};
+      const ball={x:W/2,y:H/2,vx:startSpeed,vy:3};
+      const keys=new Set();
+      let running=false,touchDirection=0,lastTime=0,animation;
+      function resetBall(direction) { ball.x=W/2; ball.y=H/2; ball.vx=startSpeed*direction; ball.vy=(Math.random()*4-2)||2; }
       function draw() {
-        ctx.fillStyle='#0b100c'; ctx.fillRect(0,0,W,H);
-        ctx.strokeStyle='rgba(165,242,87,.3)'; ctx.setLineDash([9,12]); ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle='#a5f257'; ctx.fillRect(player.x,player.y,paddleW,paddleH); ctx.fillRect(opponent.x,opponent.y,paddleW,paddleH);
+        ctx.fillStyle='#0b080c'; ctx.fillRect(0,0,W,H);
+        ctx.strokeStyle='rgba(255,79,163,.38)'; ctx.setLineDash([9,12]); ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle='#ff4fa3'; ctx.fillRect(player.x,player.y,paddleW,paddleH); ctx.fillRect(opponent.x,opponent.y,paddleW,paddleH);
         ctx.beginPath(); ctx.arc(ball.x,ball.y,radius,0,Math.PI*2); ctx.fill();
       }
       function finish(message) { running=false; cancelAnimationFrame(animation); status.textContent=message; startButton.textContent='PLAY AGAIN'; }
+      function speedUp() {
+        const speed=Math.hypot(ball.vx,ball.vy);
+        const nextSpeed=Math.min(speed*speedGain,maxSpeed);
+        const scale=nextSpeed/speed;
+        ball.vx*=scale; ball.vy*=scale;
+      }
       function update(dt) {
         const step=Math.min(dt/16.67,2);
-        if (keys.has('w')||keys.has('W')) player.y-=6*step;
-        if (keys.has('s')||keys.has('S')) player.y+=6*step;
-        if (touchDirection) player.y+=touchDirection*6*step;
+        if(keys.has('w')||keys.has('W')) player.y-=6*step;
+        if(keys.has('s')||keys.has('S')) player.y+=6*step;
+        if(touchDirection) player.y+=touchDirection*6*step;
         player.y=Math.max(0,Math.min(H-paddleH,player.y));
-        if (modeSelect.value==='two') {
-          if (keys.has('ArrowUp')) opponent.y-=6*step;
-          if (keys.has('ArrowDown')) opponent.y+=6*step;
+        if(modeSelect.value==='two') {
+          if(keys.has('ArrowUp')) opponent.y-=6*step;
+          if(keys.has('ArrowDown')) opponent.y+=6*step;
         } else {
           const target=ball.y-paddleH/2;
           opponent.y+=Math.max(-4.3*step,Math.min(4.3*step,target-opponent.y));
         }
         opponent.y=Math.max(0,Math.min(H-paddleH,opponent.y));
         ball.x+=ball.vx*step; ball.y+=ball.vy*step;
-        if (ball.y<radius) { ball.y=radius; ball.vy=Math.abs(ball.vy); }
-        if (ball.y>H-radius) { ball.y=H-radius; ball.vy=-Math.abs(ball.vy); }
-        if (ball.vx<0&&ball.x-radius<player.x+paddleW&&ball.x>player.x&&ball.y>player.y&&ball.y<player.y+paddleH) {
-          ball.x=player.x+paddleW+radius; ball.vx=Math.abs(ball.vx)*1.04; ball.vy=((ball.y-(player.y+paddleH/2))/(paddleH/2))*5;
+        if(ball.y<radius) { ball.y=radius; ball.vy=Math.abs(ball.vy); }
+        if(ball.y>H-radius) { ball.y=H-radius; ball.vy=-Math.abs(ball.vy); }
+        if(ball.vx<0&&ball.x-radius<player.x+paddleW&&ball.x>player.x&&ball.y>player.y&&ball.y<player.y+paddleH) {
+          ball.x=player.x+paddleW+radius;
+          ball.vx=Math.abs(ball.vx);
+          ball.vy=((ball.y-(player.y+paddleH/2))/(paddleH/2))*Math.min(5,Math.abs(ball.vy)+1);
+          speedUp();
         }
-        if (ball.vx>0&&ball.x+radius>opponent.x&&ball.x<opponent.x+paddleW&&ball.y>opponent.y&&ball.y<opponent.y+paddleH) {
-          ball.x=opponent.x-radius; ball.vx=-Math.abs(ball.vx)*1.04; ball.vy=((ball.y-(opponent.y+paddleH/2))/(paddleH/2))*5;
+        if(ball.vx>0&&ball.x+radius>opponent.x&&ball.x<opponent.x+paddleW&&ball.y>opponent.y&&ball.y<opponent.y+paddleH) {
+          ball.x=opponent.x-radius;
+          ball.vx=-Math.abs(ball.vx);
+          ball.vy=((ball.y-(opponent.y+paddleH/2))/(paddleH/2))*Math.min(5,Math.abs(ball.vy)+1);
+          speedUp();
         }
-        if (ball.x<0) { opponent.score++; opponentScoreEl.textContent=opponent.score; if(opponent.score>=winningScore) return finish(modeSelect.value==='ai'?'AI wins! Press Play Again for a rematch.':'Player 2 wins! Press Play Again for a rematch.'); resetBall(-1); }
-        if (ball.x>W) { player.score++; playerScoreEl.textContent=player.score; if(player.score>=winningScore) return finish('Player 1 wins! Mozzie would be proud. Play again?'); resetBall(1); }
+        if(ball.x<0) { opponent.score++; opponentScoreEl.textContent=opponent.score; if(opponent.score>=winningScore) return finish(modeSelect.value==='ai'?'AI wins! Press Play Again for a rematch.':'Player 2 wins! Press Play Again for a rematch.'); resetBall(-1); }
+        if(ball.x>W) { player.score++; playerScoreEl.textContent=player.score; if(player.score>=winningScore) return finish('Player 1 wins! Play again?'); resetBall(1); }
       }
       function frame(time) { if(!running)return; update(time-lastTime); lastTime=time; draw(); animation=requestAnimationFrame(frame); }
       function start() {
         player.score=0; opponent.score=0; playerScoreEl.textContent='0'; opponentScoreEl.textContent='0';
         player.y=opponent.y=H/2-paddleH/2; resetBall(Math.random()<.5?1:-1); running=true; lastTime=performance.now();
-        status.textContent=modeSelect.value==='ai'?'Game on — beat the AI! First to 7.':'Game on — Player 1 vs Player 2! First to 7.';
+        status.textContent=modeSelect.value==='ai'?'Game on — beat the AI! Ball speeds up after every paddle hit.':'Game on — Player 1 vs Player 2! Ball speeds up after every paddle hit.';
         startButton.textContent='RESTART'; cancelAnimationFrame(animation); draw(); animation=requestAnimationFrame(frame);
       }
       function updateInstructions() { instructions.textContent=modeSelect.value==='ai'?'Player 1: W / S  ·  AI: computer controlled':'Player 1: W / S  ·  Player 2: ↑ / ↓'; }
-      modeSelect.addEventListener('change',()=>{ running=false; cancelAnimationFrame(animation); updateInstructions(); draw(); status.textContent='Mode changed. Press Start to play!'; startButton.textContent='START GAME'; });
+      modeSelect.addEventListener('change',()=>{running=false;cancelAnimationFrame(animation);updateInstructions();draw();status.textContent='Mode changed. Press Start to play!';startButton.textContent='START GAME';});
       startButton.addEventListener('click',start);
-      window.addEventListener('keydown',e=>{ if(['ArrowUp','ArrowDown'].includes(e.key)) e.preventDefault(); keys.add(e.key); });
+      window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();keys.add(e.key);});
       window.addEventListener('keyup',e=>keys.delete(e.key));
-      window.addEventListener('blur',()=>{ keys.clear(); touchDirection=0; });
+      window.addEventListener('blur',()=>{keys.clear();touchDirection=0;});
       document.querySelectorAll('[data-dir]').forEach(button=>{
         const down=e=>{e.preventDefault();touchDirection=Number(button.dataset.dir);};
         const up=()=>{if(touchDirection===Number(button.dataset.dir))touchDirection=0;};
-        button.addEventListener('pointerdown',down); button.addEventListener('pointerup',up); button.addEventListener('pointerleave',up); button.addEventListener('pointercancel',up);
+        button.addEventListener('pointerdown',down);button.addEventListener('pointerup',up);button.addEventListener('pointerleave',up);button.addEventListener('pointercancel',up);
       });
       draw();
     })();
