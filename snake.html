@@ -15,12 +15,12 @@
     header { border-bottom:1px solid var(--line); background:#130b12; }
     nav { min-height:68px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
     .brand { color:var(--pink); font-weight:900; letter-spacing:.12em; }
-    .back { color:var(--muted); }
-    main { padding:34px 0 48px; text-align:center; }
+    .back-button { display:inline-flex; align-items:center; padding:10px 15px; border:1px solid var(--pink); border-radius:8px; background:#32182a; color:var(--light); font-weight:800; }
+    main { padding:28px 0 38px; text-align:center; }
     .eyebrow { color:var(--pink); font-size:.75rem; font-weight:800; letter-spacing:.2em; text-transform:uppercase; }
     h1 { margin:12px 0 8px; color:var(--light); font-size:clamp(2.4rem,8vw,4rem); text-transform:uppercase; }
-    .intro { margin:0 auto 22px; color:#e0cbd7; line-height:1.6; }
-    .game { width:min(100%,520px); margin:auto; padding:16px; border:1px solid var(--line); border-radius:20px; background:linear-gradient(145deg,#24121f,#160e15); box-shadow:0 18px 60px #0006; }
+    .intro { margin:0 auto 18px; color:#e0cbd7; line-height:1.6; }
+    .game { width:min(100%,390px); margin:auto; padding:14px; border:1px solid var(--line); border-radius:20px; background:linear-gradient(145deg,#24121f,#160e15); box-shadow:0 18px 60px #0006; }
     .hud { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 2px 12px; color:var(--muted); font-weight:700; }
     .score { color:var(--light); font-size:1.1rem; }
     canvas { display:block; width:100%; height:auto; aspect-ratio:1; border:1px solid #63314e; border-radius:12px; background:#140d14; touch-action:none; }
@@ -31,19 +31,19 @@
     .pad { display:grid; grid-template-columns:repeat(3,52px); grid-template-rows:repeat(2,44px); justify-content:center; gap:6px; margin:14px auto 0; }
     .pad button { padding:4px; border:1px solid #8a3c68; background:#32182a; color:var(--light); font-size:1.15rem; touch-action:manipulation; }
     .pad [data-dir="up"] { grid-column:2; grid-row:1; } .pad [data-dir="left"] { grid-column:1; grid-row:2; } .pad [data-dir="down"] { grid-column:2; grid-row:2; } .pad [data-dir="right"] { grid-column:3; grid-row:2; }
-    footer { padding:20px 0; border-top:1px solid var(--line); color:var(--muted); text-align:center; font-size:.9rem; }
-    @media (max-width:420px) { .game { padding:10px; } .hud { font-size:.9rem; } }
+    footer { padding:16px 0; border-top:1px solid var(--line); color:var(--muted); text-align:center; font-size:.9rem; }
+    @media (max-width:420px) { .game { padding:10px; } .hud { font-size:.9rem; } .brand { font-size:.85rem; } }
   </style>
 </head>
 <body>
-  <header><nav class="shell" aria-label="Main navigation"><a class="brand" href="index.html">MOZZIE'S ARCADE</a><a class="back" href="index.html">← Back to arcade</a></nav></header>
+  <header><nav class="shell" aria-label="Main navigation"><a class="brand" href="index.html">MOZZIE'S ARCADE</a><a class="back-button" href="index.html">← Back to arcade</a></nav></header>
   <main class="shell">
     <div class="eyebrow">Arcade // Ready to play</div>
     <h1>Pink Snake</h1>
     <p class="intro">Eat the treats, grow your snake, and don't bump into yourself!</p>
     <section class="game" aria-label="Snake game">
       <div class="hud"><span>Best: <span id="best">0</span></span><span class="score">Score: <span id="score">0</span></span><span id="status" aria-live="polite">Ready</span></div>
-      <canvas id="board" width="440" height="440" role="img" aria-label="Snake game board"></canvas>
+      <canvas id="board" width="320" height="320" role="img" aria-label="Snake game board"></canvas>
       <div class="actions"><button id="start" type="button">Start game</button><button id="pause" type="button">Pause</button></div>
       <div class="pad" aria-label="Touch controls">
         <button type="button" data-dir="up" aria-label="Move up">▲</button>
@@ -54,7 +54,7 @@
       <p class="hint">Use arrow keys or WASD to move. Press Space to pause. Touch the arrows on mobile.</p>
     </section>
   </main>
-  <footer><div class="shell"><a href="index.html">← Return to Mozzie's Arcade</a></div></footer>
+  <footer><div class="shell"><a class="back-button" href="index.html">← Return to Mozzie's Arcade</a></div></footer>
   <script>
     (() => {
       const canvas = document.getElementById('board');
