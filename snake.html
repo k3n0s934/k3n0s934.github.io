@@ -74,8 +74,9 @@
         scoreEl.textContent = score; placeSnack(); draw();
       }
       function placeSnack() {
-        do { snack = {x:Math.floor(Math.random()*cells),y:Math.floor(Math.random()*cells)}; }
-        while (snake.some(part => part.x === snack.x && part.y === snack.y));
+        do {
+          snack = {x:Math.floor(Math.random()*cells),y:Math.floor(Math.random()*cells)};
+        } while (snake.some(part => part.x === snack.x && part.y === snack.y));
         snack.value = Math.floor(Math.random() * 10) + 1;
       }
       function draw() {
@@ -141,7 +142,7 @@
       document.addEventListener('keydown',event => {
         const keys={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
         const key=event.key.length===1?event.key.toLowerCase():event.key;
-        if (keys[key]) { event.preventEvent(); setDirection(keys[key]); }
+        if (keys[key]) { event.preventDefault(); setDirection(keys[key]); }
         else if (event.code==='Space') { event.preventDefault(); togglePause(); }
       });
       freshGame();
