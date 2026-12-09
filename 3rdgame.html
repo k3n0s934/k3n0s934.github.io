@@ -1,1 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shattered Crown | Dark Fantasy Adventure</title>
+  <style>
+    :root { --gold:#d6b55a; --dark:#090a0b; --paper:#d9d0b7; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; overflow:hidden; background:#090a0b; color:white; font-family:Georgia,serif; }
+    canvas { display:block; width:100vw; height:100vh; image-rendering:auto; }
+    #title { position:fixed; inset:0; z-index:5; display:grid; place-items:center; text-align:center; background:radial-gradient(circle,#5d4c2d55 0,#090a0b 70%),linear-gradient(135deg,#151a18,#080809); }
+    #title.hidden { display:none; }
+    .title-box { width:min(760px,calc(100% - 32px)); padding:42px 24px; }
+    .sigil { width:76px; height:76px; margin:0 auto 18px; border:2px solid var(--gold); transform:rotate(45deg); border-radius:50% 50% 8% 50%; box-shadow:0 0 30px #d6b55a55,inset 0 0 20px #d6b55a33; }
+    h1 { margin:0; color:var(--gold); font-size:clamp(3rem,9vw,7rem); letter-spacing:.12em; text-transform:uppercase; text-shadow:0 4px 24px #000; }
+    .subtitle { margin:12px 0 28px; color:#d8cfba; letter-spacing:.32em; text-transform:uppercase; font-size:.85rem; }
+    button { border:1px solid var(--gold); border-radius:2px; background:#181713cc; color:var(--gold); padding:14px 28px; font:700 1rem Georgia,serif; letter-spacing:.16em; text-transform:uppercase; cursor:pointer; }
+    button:hover,button:focus-visible { background:#d6b55a; color:#111; outline:none; }
+    #hud { position:fixed; left:24px; bottom:22px; z-index:3; width:min(420px,calc(100vw - 48px)); pointer-events:none; text-shadow:0 2px 4px #000; }
+    .bar { height:14px; margin:6px 0; border:1px solid #000; background:#1a1314; box-shadow:0 2px 8px #000; }
+    .bar span { display:block; height:100%; width:100%; transition:width .15s; }
+    #health span { background:linear-gradient(90deg,#651e26,#b83d43); }
+    #stamina span { background:linear-gradient(90deg,#4e6124,#a3bd5a); }
+    .labels { display:flex; justify-content:space-between; color:#ddd1b8; font-size:.78rem; letter-spacing:.08em; }
+    #toast { position:fixed; left:50%; top:12%; z-index:4; transform:translate(-50%,-20px); opacity:0; padding:10px 18px; border-top:1px solid #c8ad66; border-bottom:1px solid #c8ad66; background:#100f0dcc; color:#e1d4ad; letter-spacing:.14em; transition:.3s; pointer-events:none; }
+    #toast.show { transform:translate(-50%,0); opacity:1; }
+    #controls { position:fixed; right:20px; bottom:18px; z-index:3; color:#ddd5c3; background:#090909aa; border:1px solid #ffffff22; padding:9px 12px; font-size:.75rem; line-height:1.5; pointer-events:none; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="title">
+    <div class="title-box">
+      <div class="sigil"></div>
+      <h1>Shattered Crown</h1>
+      <p class="subtitle">The golden age is long extinguished</p>
+      <button id="start">Begin Journey</button>
+    </div>
+  </div>
+  <div id="hud">
+    <div class="labels"><span>WAYFARER</span><span id="level">Rune I</span></div>
+    <div id="health" class="bar"><span></span></div>
+    <div id="stamina" class="bar"><span></span></div>
+  </div>
+  <div id="toast">A site of ruin</div>
+  <div id="controls">WASD / Arrows — Move<br>Mouse — Aim / Attack<br>Shift — Sprint · E — Rest</div>
 
+  <script>
+  (() => {
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const title = document.getElementById('title');
+    const toast = document.getElementById('toast');
+    let running=false, keys={}, mouse={x:0,y:0,down:false}, last=0;
+    let w,h, worldW=2400, worldH=1800;
+    const player={x:1200,y:900,r:18,hp:100,maxHp:100,stamina:100,maxStamina:100,angle:0,speed:180,attack:0,invincible:0};
+
+    const enemies=[
+      {x:950,y:780,r:23,hp:60,maxHp:60,alive:true,name:'Hollow Knight',speed:65,color:'#9a8f72'},
+      {x:1450,y:700,r:28,hp:90,maxHp:90,alive:true,name:'Ashen Sentinel',speed:50,color:'#5f6c63'},
+      {x:1380,y:1220,r:20,hp:45,maxHp:45,alive:true,name:'Wretched Wisp',speed:90,color:'#7c8069'},
+      {x:680,y:1250,r:26,hp:75,maxHp:75,alive:true,name:'Hollow Knight',speed:58,color:'#9a8f72'}
+    ];
+
+    const ruins=[];
+    for(let i=0;i<28;i++) ruins.push({x:180+Math.random()*2040,y:120+Math.random()*1560,r:30+Math.random()*55,kind:i%3});
+
+    function resize(){ w=canvas.width=innerWidth*devicePixelRatio; h=canvas.height=innerHeight*devicePixelRatio; canvas.style.width=innerWidth+'px'; canvas.style.height=innerHeight+'px'; ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0); }
+    addEventListener('resize',resize); resize();
+
+    function showToast(text){ toast.textContent=text; toast.classList.add('show'); clearTimeout(showToast.timer); showToast.timer=setTimeout(()=>toast.classList.remove('show'),2200); }
+
+    document.getElementById('start').onclick=()=>{ title.classList.add('hidden'); running=true; showToast('The forgotten road awaits'); last=performance.now(); requestAnimationFrame(loop); };
+    addEventListener('keydown',e=>{ keys[e.key.toLower] = true; if(e.key===' ')e.prevent; if(e.key.toLower==='e')rest(); });
+    addEventListener('keyup',e=>keys[e.key.toLower]=false);
+    canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
+    canvas.addEventListener('mousedown',()=>mouse.down=true);
+    addEventListener('mouseup',()=>mouse.down=false);
+
+    function rest(){
+      if(Math.hypot(player.x-1200,player.y-900)<100){ player.hp=player.maxHp; player.stamina=player.maxStamina; showToast('Grace restored'); }
+    }
+
+    function loop(now){
+      const dt=Math.min((now-last)/1000,.033); last=now;
+      update(dt); draw(); if(running) requestAnimationFrame(loop);
+    }
+
+    function update(dt){
+      let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+      let dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+      const len=Math.hypot(dx,dy)||1;
+      const sprint=(keys.shift&&player.stamina>0&&dx||keys.shift&&player.stamina>0&&dy);
+      const speed=player.speed*(sprint?1.55:1);
+      if(sprint){ player.stamina-=28*dt; } else { player.stamina=Math.min(player.maxStamina,player.stamina+18*dt); }
+      player.x=Math.max(20,Math.min(worldW-20,player.x+dx/len*speed*dt));
+      player.y=Math.max(20,Math.min(worldH-20,player.y+dy/len*speed*dt));
+      player.invincible=Math.max(0,player.invincible-dt);
+      player.attack=Math.max(0,player.attack-dt);
+
+      const sx=innerWidth/2-player.x;
+      const sy=innerHeight/2-player.y;
+      player.angle=Math.atan2(mouse.y-(player.y+sy),mouse.x-(player.x+sx));
+
+      if(mouse.down && player.attack<=0){
+        player.attack=.38; player.stamina=Math.max(0,player.stamina-12);
+        for(const en of enemies){
+          if(!en.alive) continue;
+          const d=Math.hypot(en.x-player.x,en.y-player.y);
+          const a=Math.atan2(en.y-player.y,en.x-player.x);
+          let diff=Math.atan2(Math.sin(a-player.angle),Math.cos(a-player.angle));
+          if(d<70 && Math.abs(diff)<.95){ en.hp-=24; if(en.hp<=0){en.alive=false; showToast('Enemy felled');} }
+        }
+      }
+
+      for(const en of enemies){
+        if(!en.alive) continue;
+        const dx=en.x-player.x, dy=en.y-player.y, d=Math.hypot(dx,dy);
+        if(d<420){
+          en.x-=dx/d*en.speed*dt; en.y-=dy/d*en.speed*dt;
+          if(d<en.r+player.r && player.invincible<=0){
+            player.hp-=10; player.invincible=.8; showToast('Blood lost');
+            if(player.hp<=0){ player.hp=player.maxHp; player.x=1200; player.y=900; showToast('Return to grace'); }
+          }
+        }
+      }
+      document.querySelector('#health span').style.width=(player.hp/player.maxHp*100)+'%';
+      document.querySelector('#stamina span').style.width=(player.stamina/player.maxStamina*100)+'%';
+      document.getElementById('level').textContent='Rune '+(enemies.filter(e=>!e.alive).length+1);
+    }
+
+    function draw(){
+      ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+      ctx.clearRect(0,0,innerWidth,innerHeight);
+      const camX=innerWidth/2-player.x, camY=innerHeight/2-player.y;
+      ctx.save(); ctx.translate(camX,camY);
+
+      const grad=ctx.createRadialGradient(1200,900,100,1200,900,1200);
+      grad.addColorStop(0,'#8b927d'); grad.addColorStop(.5,'#59674f'); grad.addColorStop(1,'#263429');
+      ctx.fillStyle=grad; ctx.fillRect(0,0,worldW,worldH);
+
+      ctx.globalAlpha=.12; ctx.strokeStyle='#d6d0a7'; ctx.lineWidth=2;
+      for(let x=0;x<worldW;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,worldH);ctx.stroke();}
+      for(let y=0;y<worldH;y+=80){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(worldW,y);ctx.stroke();}
+      ctx.globalAlpha=1;
+
+      ctx.fillStyle='#b0a377'; ctx.beginPath(); ctx.moveTo(1040,760);ctx.lineTo(1360,760);ctx.lineTo(1420,1040);ctx.lineTo(980,1040);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#d4c58c';ctx.lineWidth=5;ctx.stroke();
+
+      ctx.fillStyle='#d8ba62';ctx.beginPath();ctx.arc(1200,900,22,0,Math.PI*2);ctx.fill();ctx.shadowColor='#f2da86';ctx.shadowBlur=35;ctx.fill();ctx.shadowBlur=0;
+
+      for(const r of ruins){
+        ctx.fillStyle=r.kind===0?'#77745f':r.kind===1?'#55584b':'#6d6857';
+        ctx.beginPath();ctx.arc(r.x,r.y,r.r,Math.PI,r*Math.PI*2);ctx.fill();
+        ctx.fillRect(r.x-r.r*.7,r.y,r.r*1.4,16);
+      }
+
+      for(const en of enemies){
+        if(!en.alive) continue;
+        ctx.fillStyle=en.color; ctx.beginPath();ctx.arc(en.x,en.y,en.r,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#26251f';ctx.beginPath();ctx.arc(en.x,en.y-en.r*.25,en.r*.35,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#351b1e';ctx.fillRect(en.x-en.r*.7,en.y-en.r-12,en.r*1.4,5);
+        ctx.fillStyle='#b95758';ctx.fillRect(en.x-en.r*.7,en.y-en.r-12,en.r*1.4*(en.hp/en.maxHp),5);
+      }
+
+      ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);
+      ctx.fillStyle='#b7c0a9';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#3b4541';ctx.beginPath();ctx.arc(-6,-7,7,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ded1a0';ctx.fillRect(10,-3,34,6);
+      if(player.attack>0){ctx.strokeStyle='#fff1a6';ctx.lineWidth=5;ctx.beginPath();ctx.arc(18,0,42,-.8,.8);ctx.stroke();}
+      ctx.restore();ctx.restore();
+
+      const vignette=ctx.createRadialGradient(innerWidth/2,innerHeight/2,Math.min(innerWidth,innerHeight)*.2,innerWidth/2,innerHeight/2,Math.max(innerWidth,innerHeight)*.72);
+      vignette.addColorStop(0,'transparent'); vignette.addColorStop(1,'#060708cc');ctx.fillStyle=vignette;ctx.fillRect(0,0,innerWidth,innerHeight);
+    }
+  })();
+  </script>
+</body>
+</html>
