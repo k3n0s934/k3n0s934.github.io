@@ -1,1 +1,494 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mozzie Tetris 💗</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #09060c;
+  color: #ff72c6;
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.game {
+  text-align: center;
+  width: 100%;
+  max-width: 440px;
+}
+
+h1 {
+  font-size: 38px;
+  margin: 5px 0;
+  color: #ff69c7;
+  text-shadow: 0 0 15px #ff1493;
+  letter-spacing: 3px;
+}
+
+.subtitle {
+  color: #d6a0c3;
+  margin-bottom: 18px;
+  font-size: 12px;
+  letter-spacing: 4px;
+}
+
+.stats {
+  display: flex;
+  justify-content: space-around;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stat {
+  background: #1b101d;
+  border: 1px solid #ff55b9;
+  border-radius: 10px;
+  padding: 10px;
+  flex: 1;
+  box-shadow: 0 0 10px #ff149333;
+}
+
+.stat small {
+  display: block;
+  font-size: 10px;
+  color: #c58aae;
+}
+
+.stat strong {
+  display: block;
+  font-size: 21px;
+  margin-top: 5px;
+  color: white;
+}
+
+.board-wrap {
+  position: relative;
+  display: inline-block;
+  border: 3px solid #ff55b9;
+  border-radius: 8px;
+  box-shadow: 0 0 25px #ff149355;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  background: #100b14;
+  width: min(80vw, 300px);
+  height: auto;
+}
+
+#message {
+  min-height: 35px;
+  margin: 12px 0;
+  color: #ff8bd4;
+  font-weight: bold;
+  font-size: 19px;
+  text-shadow: 0 0 12px #ff1493;
+}
+
+button {
+  background: #ff55b9;
+  color: #160a16;
+  border: none;
+  padding: 12px 20px;
+  margin: 5px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button:hover {
+  background: #ffa3dc;
+  box-shadow: 0 0 15px #ff55b9;
+}
+
+.controls {
+  margin-top: 12px;
+}
+
+.controls button {
+  min-width: 55px;
+  font-size: 20px;
+}
+
+.instructions {
+  color: #bd91b0;
+  font-size: 11px;
+  margin-top: 15px;
+  line-height: 1.8;
+}
+</style>
+</head>
+<body>
+
+<div class="game">
+  <h1>MOZZIE TETRIS</h1>
+  <div class="subtitle">✦ PINK • BLACK • PERFECT ✦</div>
+
+  <div class="stats">
+    <div class="stat">
+      <small>SCORE</small>
+      <strong id="score">0</strong>
+    </div>
+    <div class="stat">
+      <small>LINES</small>
+      <strong id="lines">0</strong>
+    </div>
+    <div class="stat">
+      <small>LEVEL</small>
+      <strong id="level">1</strong>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <canvas id="board" width="300" height="600"></canvas>
+  </div>
+
+  <div id="message">LET'S PLAY! 💗</div>
+
+  <div>
+    <button onclick="startGame()">NEW GAME</button>
+    <button onclick="togglePause()">PAUSE</button>
+  </div>
+
+  <div class="controls">
+    <button onclick="move(-1)">⬅️</button>
+    <button onclick="rotate()">↻</button>
+    <button onclick="move(1)">➡️</button>
+    <button onclick="softDrop()">⬇️</button>
+    <button onclick="hardDrop()">⏬</button>
+  </div>
+
+  <div class="instructions">
+    ARROW KEYS: MOVE &nbsp; | &nbsp; UP: ROTATE<br>
+    SPACE: HARD DROP &nbsp; | &nbsp; P: PAUSE<br>
+    CLEAR 4 LINES AT ONCE FOR A TETRIS! 💗
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+
+const COLS = 10;
+const ROWS = 20;
+const SIZE = 30;
+
+const colors = [
+  null,
+  "#ff4eb8",
+  "#ff8bd4",
+  "#d94dff",
+  "#ff1493",
+  "#ffb5e5",
+  "#b83dff",
+  "#ff69b4"
+];
+
+const shapes = [
+  [],
+  [[1,1,1,1]],
+  [[2,0,0],[2,2,2]],
+  [[0,0,3],[3,3,3]],
+  [[4,4],[4,4]],
+  [[0,5,5],[5,5,0]],
+  [[0,6,0],[6,6,6]],
+  [[7,7,0],[0,7,7]]
+];
+
+let board, piece, score, lines, level;
+let running = false;
+let paused = false;
+let gameOver = false;
+let dropCounter = 0;
+let lastTime = 0;
+let bag = [];
+
+function newBoard() {
+  return Array.from({length: ROWS}, () =>
+    Array(COLS).fill(0)
+  );
+}
+
+function refillBag() {
+  bag = [1,2,3,4,5,6,7];
+  for (let i = bag.length - 1; i > 0; i--) {
+    let j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+}
+
+function newPiece() {
+  if (!bag.length) refillBag();
+  const type = bag.pop();
+  const matrix = shapes[type].map(row => [...row]);
+  return {
+    matrix,
+    x: Math.floor((COLS - matrix[0].length) / 2),
+    y: 0
+  };
+}
+
+function startGame() {
+  board = newBoard();
+  score = 0;
+  lines = 0;
+  level = 1;
+  bag = [];
+  piece = newPiece();
+  running = true;
+  paused = false;
+  gameOver = false;
+  dropCounter = 0;
+  lastTime = 0;
+  updateStats();
+  say("LET'S PLAY! 💗");
+  draw();
+}
+
+function updateStats() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("lines").textContent = lines;
+  document.getElementById("level").textContent = level;
+}
+
+function say(text) {
+  document.getElementById("message").textContent = text;
+}
+
+function collide(p, dx = 0, dy = 0, matrix = p.matrix) {
+  for (let y = 0; y < matrix.length; y++) {
+    for (let x = 0; x < matrix[y].length; x++) {
+      if (!matrix[y][x]) continue;
+
+      const nx = p.x + x + dx;
+      const ny = p.y + y + dy;
+
+      if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+      if (ny >= 0 && board[ny][nx]) return true;
+    }
+  }
+  return false;
+}
+
+function move(dir) {
+  if (!running || paused || gameOver) return;
+  if (!collide(piece, dir, 0)) piece.x += dir;
+  draw();
+}
+
+function rotate() {
+  if (!running || paused || gameOver) return;
+
+  const rotated = piece.matrix[0].map((_, i) =>
+    piece.matrix.map(row => row[i]).reverse()
+  );
+
+  if (!collide(piece, 0, 0, rotated)) {
+    piece.matrix = rotated;
+  } else {
+    for (const shift of [-1, 1, -2, 2]) {
+      if (!collide(piece, shift, 0, rotated)) {
+        piece.x += shift;
+        piece.matrix = rotated;
+        break;
+      }
+    }
+  }
+  draw();
+}
+
+function lockPiece() {
+  piece.matrix.forEach((row, y) => {
+    row.forEach((value, x) => {
+      if (value && piece.y + y >= 0) {
+        board[piece.y + y][piece.x + x] = value;
+      }
+    });
+  });
+
+  clearLines();
+
+  piece = newPiece();
+
+  if (collide(piece)) {
+    running = false;
+    gameOver = true;
+    say("GAME OVER! 💔 SCORE: " + score);
+  }
+}
+
+function clearLines() {
+  let cleared = 0;
+
+  for (let y = ROWS - 1; y >= 0; y--) {
+    if (board[y].every(cell => cell !== 0)) {
+      board.splice(y, 1);
+      board.unshift(Array(COLS).fill(0));
+      cleared++;
+      y++;
+    }
+  }
+
+  if (cleared > 0) {
+    const points = [0, 100, 300, 500, 800][cleared] * level;
+    score += points;
+    lines += cleared;
+    level = Math.floor(lines / 10) + 1;
+    updateStats();
+
+    if (cleared === 4) {
+      say("🔥 TETRIS!!! +" + points + " POINTS! 💗");
+    } else {
+      say("+" + points + " POINTS! " +
+        ["", "SINGLE!", "DOUBLE!", "TRIPLE!"][cleared]);
+    }
+  }
+}
+
+function softDrop() {
+  if (!running || paused || gameOver) return;
+
+  if (!collide(piece, 0, 1)) {
+    piece.y++;
+    score++;
+    updateStats();
+  } else {
+    lockPiece();
+  }
+  draw();
+}
+
+function hardDrop() {
+  if (!running || paused || gameOver) return;
+
+  let distance = 0;
+  while (!collide(piece, 0, 1)) {
+    piece.y++;
+    distance++;
+  }
+
+  score += distance * 2;
+  updateStats();
+  lockPiece();
+  draw();
+}
+
+function togglePause() {
+  if (gameOver || !running) return;
+  paused = !paused;
+  say(paused ? "PAUSED ⏸️" : "KEEP GOING! 💗");
+  draw();
+}
+
+function drawCell(x, y, value) {
+  if (!value) return;
+
+  ctx.fillStyle = colors[value];
+  ctx.fillRect(x * SIZE + 1, y * SIZE + 1, SIZE - 2, SIZE - 2);
+
+  ctx.strokeStyle = "#ffd1ee";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x * SIZE + 2, y * SIZE + 2, SIZE - 4, SIZE - 4);
+
+  ctx.fillStyle = "#ffffff44";
+  ctx.fillRect(x * SIZE + 4, y * SIZE + 4, SIZE - 8, 4);
+}
+
+function draw() {
+  ctx.fillStyle = "#100b14";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = "#28172b";
+  ctx.lineWidth = 1;
+
+  for (let x = 0; x <= COLS; x++) {
+    ctx.beginPath();
+    ctx.moveTo(x * SIZE, 0);
+    ctx.lineTo(x * SIZE, canvas.height);
+    ctx.stroke();
+  }
+
+  for (let y = 0; y <= ROWS; y++) {
+    ctx.beginPath();
+    ctx.moveTo(0, y * SIZE);
+    ctx.lineTo(canvas.width, y * SIZE);
+    ctx.stroke();
+  }
+
+  board.forEach((row, y) =>
+    row.forEach((value, x) => drawCell(x, y, value))
+  );
+
+  if (piece && !gameOver) {
+    piece.matrix.forEach((row, y) =>
+      row.forEach((value, x) => {
+        if (value) drawCell(piece.x + x, piece.y + y, value);
+      })
+    );
+  }
+
+  if (paused || gameOver) {
+    ctx.fillStyle = "#08030dcc";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ff72c6";
+    ctx.font = "bold 27px Arial";
+    ctx.fillText(paused ? "PAUSED" : "GAME OVER", 150, 285);
+    ctx.font = "15px Arial";
+    ctx.fillText("MOZZIE TETRIS 💗", 150, 320);
+  }
+}
+
+function update(time = 0) {
+  const delta = time - lastTime;
+  lastTime = time;
+
+  if (running && !paused && !gameOver) {
+    dropCounter += delta;
+    const speed = Math.max(80, 800 - (level - 1) * 65);
+
+    if (dropCounter > speed) {
+      if (!collide(piece, 0, 1)) {
+        piece.y++;
+      } else {
+        lockPiece();
+      }
+      dropCounter = 0;
+    }
+  }
+
+  draw();
+  requestAnimationFrame(update);
+}
+
+document.addEventListener("keydown", e => {
+  if (["ArrowLeft","ArrowRight","ArrowDown","ArrowUp"," "].includes(e.key)) {
+    e.preventDefault();
+  }
+
+  if (e.key === "ArrowLeft") move(-1);
+  if (e.key === "ArrowRight") move(1);
+  if (e.key === "ArrowDown") softDrop();
+  if (e.key === "ArrowUp") rotate();
+  if (e.key === " ") hardDrop();
+  if (e.key.toLowerCase() === "p") togglePause();
+});
+
+startGame();
+requestAnimationFrame(update);
+</script>
+
+</body>
+</html>
+
