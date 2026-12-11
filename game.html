@@ -1,1 +1,405 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zombie Survival</title>
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  overflow:hidden;
+  background:#080b0b;
+  color:white;
+  font-family:Arial,sans-serif;
+}
+canvas {
+  display:block;
+  width:100vw;
+  height:100vh;
+  cursor:crosshair;
+}
+#hud {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.top {
+  display:flex;
+  justify-content:space-between;
+  padding:20px;
+  font-size:20px;
+  text-shadow:2px 2px 4px black;
+}
+#health { color:#ff5555; }
+#ammo {
+  position:absolute;
+  right:25px;
+  bottom:25px;
+  font-size:28px;
+  font-weight:bold;
+  text-shadow:2px 2px 4px black;
+}
+#message {
+  position:absolute;
+  top:40%;
+  width:100%;
+  text-align:center;
+  font-size:35px;
+  font-weight:bold;
+  text-shadow:2px 2px 5px black;
+}
+#start {
+  position:absolute;
+  inset:0;
+  background:rgba(0,0,0,.85);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+}
+button {
+  padding:15px 35px;
+  background:#a32323;
+  color:white;
+  border:2px solid white;
+  font-size:20px;
+  cursor:pointer;
+}
+#crosshair {
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  font-size:25px;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="top">
+    <div>
+      <div id="round">ROUND 1</div>
+      <div id="score">POINTS: 0</div>
+    </div>
+    <div id="health">HEALTH: 100</div>
+  </div>
+  <div id="crosshair">+</div>
+  <div id="message"></div>
+  <div id="ammo">AMMO: 12 / 60</div>
+</div>
+
+<div id="start">
+  <h1 style="color:#b52c2c;font-size:48px">ZOMBIE SURVIVAL</h1>
+  <p>Survive as many rounds as possible.</p>
+  <p>WASD = Move | Mouse = Aim & Shoot</p>
+  <p>R = Reload | Click = Shoot</p>
+  <button id="play">START GAME</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+}
+resize();
+window.addEventListener("resize",resize);
+
+let player, zombies, bullets, keys = {};
+let score = 0, round = 1, health = 100;
+let ammo = 12, reserve = 60;
+let playing = false, reloading = false;
+let lastSpawn = 0, lastShot = 0;
+let mouse = {x:0,y:0};
+let messageTimer = 0;
+
+function reset() {
+  player = {
+    x:0,y:0,
+    angle:0,
+    speed:3
+  };
+  zombies = [];
+  bullets = [];
+  score = 0;
+  round = 1;
+  health = 100;
+  ammo = 12;
+  reserve = 60;
+  reloading = false;
+  playing = true;
+  lastSpawn = 0;
+  spawnWave();
+  updateHUD();
+}
+
+function spawnWave() {
+  for(let i=0;i<round*3+3;i++) {
+    let angle = Math.random()*Math.PI*2;
+    let distance = 450+Math.random()*250;
+    zombies.push({
+      x:player.x+Math.cos(angle)*distance,
+      y:player.y+Math.sin(angle)*distance,
+      hp:2+Math.floor(round/3),
+      speed:0.5+round*0.035,
+      attack:0
+    });
+  }
+  showMessage("ROUND "+round);
+}
+
+function showMessage(text) {
+  const el = document.getElementById("message");
+  el.textContent = text;
+  messageTimer = 100;
+}
+
+function updateHUD() {
+  document.getElementById("round").textContent="ROUND "+round;
+  document.getElementById("score").textContent="POINTS: "+score;
+  document.getElementById("health").textContent="HEALTH: "+health;
+  document.getElementById("ammo").textContent=
+    "AMMO: "+ammo+" / "+reserve;
+}
+
+function reload() {
+  if(reloading || ammo===12 || reserve===0 || !playing) return;
+  reloading=true;
+  showMessage("RELOADING...");
+  setTimeout(()=>{
+    if(!playing) return;
+    let needed=12-ammo;
+    let amount=Math.min(needed,reserve);
+    ammo+=amount;
+    reserve-=amount;
+    reloading=false;
+    updateHUD();
+  },1200);
+}
+
+function shoot() {
+  if(!playing || reloading || ammo<=0) {
+    if(ammo<=0) reload();
+    return;
+  }
+
+  let now=Date.now();
+  if(now-lastShot<220) return;
+  lastShot=now;
+  ammo--;
+
+  const targetAngle=Math.atan2(
+    mouse.y-canvas.height/2,
+    mouse.x-canvas.width/2
+  );
+
+  bullets.push({
+    x:player.x,
+    y:player.y,
+    angle:targetAngle,
+    life:65
+  });
+
+  updateHUD();
+}
+
+document.addEventListener("keydown",e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key.toLowerCase()==="r") reload();
+});
+
+document.addEventListener("keyup",e=>{
+  keys[e.key.toLowerCase()]=false;
+});
+
+canvas.addEventListener("mousemove",e=>{
+  mouse.x=e.clientX;
+  mouse.y=e.clientY;
+});
+
+canvas.addEventListener("mousedown",shoot);
+
+document.getElementById("play").onclick=()=>{
+  document.getElementById("start").style.display="none";
+  reset();
+};
+
+function update() {
+  if(!playing) return;
+
+  let dx=0,dy=0;
+  if(keys.w) dy--;
+  if(keys.s) dy++;
+  if(keys.a) dx--;
+  if(keys.d) dx++;
+
+  let length=Math.hypot(dx,dy)||1;
+  player.x+=dx/length*player.speed;
+  player.y+=dy/length*player.speed;
+
+  bullets.forEach(b=>{
+    b.x+=Math.cos(b.angle)*14;
+    b.y+=Math.sin(b.angle)*14;
+    b.life--;
+  });
+  bullets=bullets.filter(b=>b.life>0);
+
+  zombies.forEach(z=>{
+    let vx=player.x-z.x;
+    let vy=player.y-z.y;
+    let dist=Math.hypot(vx,vy)||1;
+
+    if(dist>30) {
+      z.x+=vx/dist*z.speed;
+      z.y+=vy/dist*z.speed;
+    } else {
+      z.attack++;
+      if(z.attack>35) {
+        health-=5;
+        z.attack=0;
+        updateHUD();
+      }
+    }
+
+    bullets.forEach(b=>{
+      if(Math.hypot(z.x-b.x,z.y-b.y)<24) {
+        z.hp--;
+        b.life=0;
+        if(z.hp<=0) {
+          z.dead=true;
+          score+=100;
+          if(Math.random()<0.15) reserve+=12;
+        }
+      }
+    });
+  });
+
+  zombies=zombies.filter(z=>!z.dead);
+  bullets=bullets.filter(b=>b.life>0);
+
+  if(zombies.length===0) {
+    round++;
+    spawnWave();
+    updateHUD();
+  }
+
+  if(health<=0) {
+    health=0;
+    playing=false;
+    document.getElementById("start").style.display="flex";
+    document.querySelector("#start h1").textContent="GAME OVER";
+    document.querySelector("#start p").textContent=
+      "You reached round "+round+" | Score: "+score;
+    document.getElementById("play").textContent="PLAY AGAIN";
+  }
+
+  if(messageTimer>0) {
+    messageTimer--;
+    if(messageTimer===0)
+      document.getElementById("message").textContent="";
+  }
+}
+
+function draw() {
+  let w=canvas.width,h=canvas.height;
+  let cx=w/2,cy=h/2;
+
+  ctx.fillStyle="#171d19";
+  ctx.fillRect(0,0,w,h);
+
+  // Floor grid
+  ctx.strokeStyle="#28352d";
+  ctx.lineWidth=1;
+  let grid=80;
+  for(let x=-grid;x<w+grid;x+=grid) {
+    let offset=((player.x%grid)+grid)%grid;
+    ctx.beginPath();
+    ctx.moveTo(x-offset,0);
+    ctx.lineTo(x-offset,h);
+    ctx.stroke();
+  }
+  for(let y=-grid;y<h+grid;y+=grid) {
+    let offset=((player.y%grid)+grid)%grid;
+    ctx.beginPath();
+    ctx.moveTo(0,y-offset);
+    ctx.lineTo(w,y-offset);
+    ctx.stroke();
+  }
+
+  function screen(x,y) {
+    return {
+      x:cx+x-player.x,
+      y:cy+y-player.y
+    };
+  }
+
+  // Zombies
+  zombies.forEach(z=>{
+    let p=screen(z.x,z.y);
+    let dist=Math.hypot(z.x-player.x,z.y-player.y);
+    let size=Math.max(10,30*(500/(dist+100)));
+
+    ctx.fillStyle="#431b1b";
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,size,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle="#9b3930";
+    ctx.beginPath();
+    ctx.arc(p.x,p.y-size*.35,size*.6,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle="#ff3030";
+    ctx.fillRect(p.x-size*.3,p.y-size*.5,5,5);
+    ctx.fillRect(p.x+size*.1,p.y-size*.5,5,5);
+  });
+
+  // Bullets
+  bullets.forEach(b=>{
+    let p=screen(b.x,b.y);
+    ctx.fillStyle="#ffd76b";
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,4,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  // Weapon
+  ctx.fillStyle="#252525";
+  ctx.fillRect(cx-13,h-105,26,90);
+  ctx.fillStyle="#666";
+  ctx.fillRect(cx-8,h-145,16,60);
+  ctx.fillStyle="#111";
+  ctx.fillRect(cx-5,h-150,10,55);
+
+  // Vignette
+  let gradient=ctx.createRadialGradient(cx,cy,100,cx,cy,Math.max(w,h)*.7);
+  gradient.addColorStop(0,"transparent");
+  gradient.addColorStop(1,"rgba(0,0,0,.65)");
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,w,h);
+
+  if(!playing) {
+    ctx.fillStyle="rgba(0,0,0,.3)";
+    ctx.fillRect(0,0,w,h);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
+
