@@ -1,1 +1,277 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel World</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:white;font-family:Arial;overflow:hidden}
+canvas{display:block;image-rendering:pixelated}
+#hud{position:absolute;top:10px;left:10px;pointer-events:none}
+#hotbar{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+.slot{width:52px;height:52px;background:#263644;border:3px solid #687b88;text-align:center;padding-top:7px;font-size:23px}
+.slot.active{border-color:#fff;background:#465b6a}
+#help{position:absolute;right:12px;top:12px;background:#0009;padding:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="health">❤️ ❤️ ❤️ ❤️ ❤️</div>
+  <div id="stats">Wood: 0 | Stone: 0</div>
+</div>
+<div id="help">
+  A / D: Move<br>
+  Space / W: Jump<br>
+  Left click: Mine<br>
+  Right click: Place<br>
+  1-5: Select block
+</div>
+<div id="hotbar"></div>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const TILE=32,WORLD_W=180,WORLD_H=65;
+canvas.width=innerWidth;
+canvas.height=innerHeight;
+
+const blocks={
+  0:{name:"Air",color:"transparent"},
+  1:{name:"Grass",color:"#55a83e"},
+  2:{name:"Dirt",color:"#89532d"},
+  3:{name:"Stone",color:"#777d80"},
+  4:{name:"Wood",color:"#a56b38"},
+  5:{name:"Leaves",color:"#278b39"},
+  6:{name:"Sand",color:"#d9c27a"}
+};
+
+let world=Array.from({length:WORLD_H},()=>Array(WORLD_W).fill(0));
+let surface=[];
+
+for(let x=0;x<WORLD_W;x++){
+  let h=20+Math.floor(Math.sin(x*.09)*3+Math.sin(x*.035)*5);
+  surface[x]=h;
+  for(let y=h;y<WORLD_H;y++){
+    if(y===h)world[y][x]=1;
+    else if(y<h+5)world[y][x]=2;
+    else world[y][x]=Math.random()<.12?2:3;
+  }
+}
+
+// Trees
+for(let x=5;x<WORLD_W-5;x++){
+  if(Math.random()<.09){
+    let y=surface[x];
+    for(let i=1;i<=4;i++)world[y-i][x]=4;
+    for(let yy=y-7;yy<y-3;yy++)
+      for(let xx=x-2;xx<=x+2;xx++)
+        if(Math.abs(xx-x)+Math.abs(yy-(y-5))<4)
+          world[yy][xx]=5;
+  }
+}
+
+let player={
+ x:8*TILE,y:0,w:22,h:42,
+ vx:0,vy:0,ground:false,
+ health:5
+};
+player.y=(surface[8]-2)*TILE;
+
+let inventory={4:0,2:0,3:0,5:0,6:0};
+let selected=4;
+let camera={x:0,y:0};
+let keys={};
+let mouse={x:0,y:0,down:false,right:false};
+
+function resize(){
+ canvas.width=innerWidth;
+ canvas.height=innerHeight;
+}
+window.addEventListener("resize",resize);
+
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if("12345".includes(e.key))selected=[4,2,3,5,6][Number(e.key)-1];
+});
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+canvas.addEventListener("mousemove",e=>{
+ mouse.x=e.clientX;mouse.y=e.clientY;
+});
+canvas.addEventListener("mousedown",e=>{
+ if(e.button===0)mouse.down=true;
+ if(e.button===2)mouse.right=true;
+});
+canvas.addEventListener("mouseup",e=>{
+ if(e.button===0)mouse.down=false;
+ if(e.button===2)mouse.right=false;
+});
+canvas.addEventListener("contextmenu",e=>e.preventDefault());
+
+function tileAt(px,py){
+ let x=Math.floor(px/TILE),y=Math.floor(py/TILE);
+ if(x<0||x>=WORLD_W||y<0||y>=WORLD_H)return 3;
+ return world[y][x];
+}
+
+function solid(px,py){
+ return tileAt(px,py)!==0;
+}
+
+function collide(){
+ player.ground=false;
+
+ if(solid(player.x,player.y+player.h)||
+    solid(player.x+player.w-1,player.y+player.h)){
+   player.y=Math.floor((player.y+player.h)/TILE)*TILE-player.h;
+   player.vy=0;
+   player.ground=true;
+ }
+ if(player.vy<0){
+   if(solid(player.x,player.y)||
+      solid(player.x+player.w,player.y)){
+     player.y=Math.ceil(player.y/TILE)*TILE;
+     player.vy=0;
+   }
+ }
+ if(player.vx>0){
+   if(solid(player.x+player.w,player.y+5)||
+      solid(player.x+player.w,player.y+player.h-3)){
+     player.x=Math.floor((player.x+player.w)/TILE)*TILE-player.w;
+   }
+ }
+ if(player.vx<0){
+   if(solid(player.x,player.y+5)||
+      solid(player.x,player.y+player.h-3)){
+     player.x=Math.floor(player.x/TILE+1)*TILE;
+   }
+ }
+}
+
+function action(){
+ let tx=Math.floor((mouse.x+camera.x)/TILE);
+ let ty=Math.floor((mouse.y+camera.y)/TILE);
+
+ if(tx<0||tx>=WORLD_W||ty<0||ty>=WORLD_H)return;
+
+ let distance=Math.hypot(tx*TILE+16-player.x-11,
+ ty*TILE+16-player.y-20);
+ if(distance>160)return;
+
+ if(mouse.down){
+   let id=world[ty][tx];
+   if(id!==0){
+     inventory[id]=(inventory[id]||0)+1;
+     world[ty][tx]=0;
+     mouse.down=false;
+   }
+ }
+
+ if(mouse.right){
+   if(world[ty][tx]===0 && inventory[selected]>0){
+     let overlaps=
+       tx*TILE<player.x+player.w &&
+       tx*TILE+TILE>player.x &&
+       ty*TILE<player.y+player.h &&
+       ty*TILE+TILE>player.y;
+     if(!overlaps){
+       world[ty][tx]=selected;
+       inventory[selected]--;
+     }
+   }
+   mouse.right=false;
+ }
+}
+
+function draw(){
+ ctx.fillStyle="#70bce8";
+ ctx.fillRect(0,0,canvas.width,canvas.height);
+
+ let startX=Math.floor(camera.x/TILE);
+ let endX=Math.ceil((camera.x+canvas.width)/TILE);
+ let startY=Math.floor(camera.y/TILE);
+ let endY=Math.ceil((camera.y+canvas.height)/TILE);
+
+ for(let y=startY;y<endY;y++){
+  for(let x=startX;x<endX;x++){
+   if(x<0||x>=WORLD_W||y<0||y>=WORLD_H)continue;
+   let id=world[y][x];
+   if(id===0)continue;
+   let sx=x*TILE-camera.x,sy=y*TILE-camera.y;
+   ctx.fillStyle=blocks[id].color;
+   ctx.fillRect(sx,sy,TILE,TILE);
+   ctx.strokeStyle="#0002";
+   ctx.strokeRect(sx,sy,TILE,TILE);
+   if(id===1){
+    ctx.fillStyle="#80d64e";
+    ctx.fillRect(sx,sy,TILE,5);
+   }
+  }
+ }
+
+ // Player
+ let px=player.x-camera.x,py=player.y-camera.y;
+ ctx.fillStyle="#e7b18a";
+ ctx.fillRect(px+5,py,13,14);
+ ctx.fillStyle="#2870c0";
+ ctx.fillRect(px+3,py+14,17,17);
+ ctx.fillStyle="#444";
+ ctx.fillRect(px+3,py+31,7,11);
+ ctx.fillRect(px+13,py+31,7,11);
+
+ // Target marker
+ let mx=mouse.x,my=mouse.y;
+ ctx.strokeStyle="white";
+ ctx.strokeRect(Math.floor(mx/TILE)*TILE+((camera.x%TILE)|0),
+ Math.floor(my/TILE)*TILE+((camera.y%TILE)|0),TILE,TILE);
+}
+
+function update(){
+ let speed=4;
+ player.vx=0;
+ if(keys.a)player.vx=-speed;
+ if(keys.d)player.vx=speed;
+
+ if((keys.w||keys[" "])&&player.ground){
+   player.vy=-10;
+   player.ground=false;
+ }
+ player.vy=Math.min(player.vy+.45,12);
+
+ player.x+=player.vx;
+ collide();
+ player.y+=player.vy;
+ collide();
+
+ player.x=Math.max(0,Math.min(WORLD_W*TILE-player.w,player.x));
+
+ camera.x=player.x-canvas.width/2;
+ camera.y=player.y-canvas.height/2;
+ camera.x=Math.max(0,Math.min(WORLD_W*TILE-canvas.width,camera.x));
+ camera.y=Math.max(0,Math.min(WORLD_H*TILE-canvas.height,camera.y));
+
+ if(mouse.down||mouse.right)action();
+
+ document.getElementById("stats").textContent=
+ `Wood: ${inventory[4]} | Dirt: ${inventory[2]} | Stone: ${inventory[3]}`;
+
+ document.getElementById("hotbar").innerHTML=
+ [4,2,3,5,6].map((id,i)=>
+ `<div class="slot ${selected===id?'active':''}">
+ ${["🪵","🟫","🪨","🌿","🟨"][i]}
+ <small>${inventory[id]||0}</small>
+ </div>`).join("");
+}
+
+function loop(){
+ update();
+ draw();
+ requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
+
