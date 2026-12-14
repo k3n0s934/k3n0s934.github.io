@@ -1,284 +1,373 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2D BMX Extreme</title>
+<title>BMX Racing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: #111827;
+  background: #101827;
   color: white;
-  font-family: Arial, sans-serif;
+  font-family: Arial;
   text-align: center;
-  overflow: hidden;
 }
-h1 { color: #38f9a5; margin: 12px; }
+h1 { color: #35f5a1; }
 canvas {
-  display: block;
-  margin: auto;
-  background: #87ceeb;
+  width: 100%;
+  max-width: 950px;
+  background: skyblue;
   border: 3px solid white;
-  max-width: 100%;
 }
-#info { padding: 8px; }
 button {
-  background: #38f9a5;
+  background: #35f5a1;
+  padding: 12px 25px;
   border: none;
-  padding: 10px 22px;
-  font-weight: bold;
   border-radius: 8px;
+  font-weight: bold;
+  margin: 10px;
   cursor: pointer;
-  margin: 5px;
 }
 </style>
 </head>
 <body>
 
-<h1>🚴 BMX EXTREME</h1>
-<div id="info">
-  Score: <span id="score">0</span> |
-  Speed: <span id="speed">0</span>
+<h1>🚴 BMX RACING</h1>
+<div>
+  SPEED: <span id="speed">0</span> |
+  DISTANCE: <span id="distance">0</span>m |
+  POSITION: <span id="position">1</span>
 </div>
 
-<canvas id="game" width="900" height="450"></canvas>
+<canvas id="game" width="950" height="500"></canvas>
 
 <p>
-  A / D or ← / → = Move |
-  SPACE = Jump |
-  W = Trick
+  ← → Move | SPACE Jump | ↑ Boost | R Restart
 </p>
-<button onclick="restart()">Restart Game</button>
+<button onclick="restart()">RESTART RACE</button>
 
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-let bike, ramps, obstacles, score, camera, gameOver;
+let player, opponents, obstacles, ramps;
+let camera, distance, gameOver, won;
 let keys = {};
-
-function restart() {
-  bike = {
-    x: 100,
-    y: 300,
-    vx: 0,
-    vy: 0,
-    rotation: 0,
-    air: false,
-    trick: false
-  };
-
-  ramps = [
-    {x: 450, y: 370, w: 130, h: 90},
-    {x: 850, y: 370, w: 150, h: 110},
-    {x: 1350, y: 370, w: 130, h: 90},
-    {x: 1900, y: 370, w: 180, h: 120},
-    {x: 2500, y: 370, w: 150, h: 100}
-  ];
-
-  obstacles = [
-    {x: 700, y: 345, w: 35, h: 25},
-    {x: 1150, y: 340, w: 45, h: 30},
-    {x: 1750, y: 340, w: 40, h: 30},
-    {x: 2250, y: 345, w: 45, h: 25}
-  ];
-
-  score = 0;
-  camera = 0;
-  gameOver = false;
-}
 
 document.addEventListener("keydown", e => {
   keys[e.code] = true;
-  if (e.code === "Space") e.preventDefault();
+  if(e.code === "Space") e.preventDefault();
+  if(e.code === "KeyR") restart();
 });
 
 document.addEventListener("keyup", e => {
   keys[e.code] = false;
 });
 
-function drawBike() {
+function restart() {
+  player = {
+    x: 100,
+    y: 340,
+    vy: 0,
+    speed: 0,
+    air: false,
+    boost: 100
+  };
+
+  opponents = [
+    {x: 70, y: 280, speed: 3.2, color: "#ff3838"},
+    {x: 40, y: 220, speed: 3.7, color: "#ffe135"},
+    {x: 20, y: 160, speed: 3.4, color: "#a855f7"}
+  ];
+
+  obstacles = [
+    {x: 550, y: 350},
+    {x: 1050, y: 350},
+    {x: 1600, y: 350},
+    {x: 2200, y: 350},
+    {x: 2800, y: 350},
+    {x: 3400, y: 350}
+  ];
+
+  ramps = [
+    {x: 800, w: 100},
+    {x: 1400, w: 120},
+    {x: 2000, w: 110},
+    {x: 2600, w: 130},
+    {x: 3200, w: 100}
+  ];
+
+  camera = 0;
+  distance = 0;
+  gameOver = false;
+  won = false;
+}
+
+function bike(x,y,color,scale=1) {
   ctx.save();
-  ctx.translate(bike.x - camera, bike.y);
-  ctx.rotate(bike.rotation);
+  ctx.translate(x,y);
+  ctx.scale(scale,scale);
 
   // Wheels
-  ctx.strokeStyle = "#111";
+  ctx.strokeStyle = "#171717";
   ctx.lineWidth = 5;
-
   ctx.beginPath();
-  ctx.arc(-28, 0, 19, 0, Math.PI*2);
-  ctx.arc(28, 0, 19, 0, Math.PI*2);
+  ctx.arc(-23,0,16,0,Math.PI*2);
+  ctx.arc(23,0,16,0,Math.PI*2);
   ctx.stroke();
 
-  // Frame
-  ctx.strokeStyle = "#ed2939";
+  // Bike frame
+  ctx.strokeStyle = color;
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(-28,0);
-  ctx.lineTo(-5,-27);
-  ctx.lineTo(28,0);
-  ctx.lineTo(-28,0);
-  ctx.moveTo(-5,-27);
-  ctx.lineTo(10,-27);
+  ctx.moveTo(-23,0);
+  ctx.lineTo(-5,-22);
+  ctx.lineTo(23,0);
+  ctx.lineTo(-23,0);
+  ctx.moveTo(-5,-22);
+  ctx.lineTo(10,-22);
   ctx.stroke();
 
   // Rider
-  ctx.strokeStyle = "#18212d";
+  ctx.strokeStyle = "#222";
   ctx.lineWidth = 6;
   ctx.beginPath();
-  ctx.moveTo(-5,-27);
-  ctx.lineTo(-12,-52);
-  ctx.lineTo(8,-42);
-  ctx.lineTo(25,-28);
-  ctx.moveTo(-12,-52);
-  ctx.lineTo(5,-67);
+  ctx.moveTo(-5,-22);
+  ctx.lineTo(-12,-48);
+  ctx.lineTo(10,-42);
+  ctx.lineTo(23,-23);
   ctx.stroke();
 
   // Head
-  ctx.fillStyle = "#ffcc99";
+  ctx.fillStyle = "#ffd0a0";
   ctx.beginPath();
-  ctx.arc(7,-76,10,0,Math.PI*2);
+  ctx.arc(-10,-57,9,0,Math.PI*2);
+  ctx.fill();
+
+  // Helmet
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(-10,-60,10,Math.PI,Math.PI*2);
   ctx.fill();
 
   ctx.restore();
 }
 
 function update() {
-  if (gameOver) return;
+  if(gameOver) return;
 
-  if (keys.ArrowRight || keys.KeyD)
-    bike.vx += 0.18;
+  // Acceleration
+  if(keys.ArrowRight || keys.KeyD)
+    player.speed += 0.16;
+  else
+    player.speed -= 0.015;
 
-  if (keys.ArrowLeft || keys.KeyA)
-    bike.vx -= 0.12;
+  // Brake
+  if(keys.ArrowLeft || keys.KeyA)
+    player.speed -= 0.12;
 
-  bike.vx *= 0.99;
-  bike.vx = Math.max(-3, Math.min(8, bike.vx));
+  player.speed = Math.max(0,Math.min(9,player.speed));
 
-  if ((keys.Space || keys.ArrowUp) && !bike.air) {
-    bike.vy = -12;
-    bike.air = true;
+  // Boost
+  if((keys.ArrowUp || keys.KeyW) && player.boost > 0) {
+    player.speed = Math.min(13,player.speed+0.12);
+    player.boost -= 0.7;
+  } else {
+    player.boost = Math.min(100,player.boost+0.12);
   }
 
-  if (keys.KeyW && bike.air && !bike.trick) {
-    bike.rotation += Math.PI * 2;
-    bike.trick = true;
-    score += 100;
+  // Jump
+  if((keys.Space || keys.ArrowUp) && !player.air) {
+    player.vy = -12;
+    player.air = true;
   }
 
-  bike.x += bike.vx;
-  bike.y += bike.vy;
+  player.y += player.vy;
+  player.vy += 0.55;
 
-  bike.vy += 0.55;
-
-  if (bike.y >= 300) {
-    bike.y = 300;
-    bike.vy = 0;
-    bike.air = false;
-    bike.trick = false;
-    bike.rotation = 0;
+  if(player.y >= 340) {
+    player.y = 340;
+    player.vy = 0;
+    player.air = false;
   }
 
-  // Ramp launches
-  for (let r of ramps) {
-    if (
-      bike.x + 25 > r.x &&
-      bike.x - 25 < r.x + r.w &&
-      bike.y >= 280 &&
-      bike.vx > 2
-    ) {
-      bike.vy = -10;
-      bike.air = true;
-    }
-  }
+  // Move race
+  distance += player.speed * 0.12;
+
+  // Camera follows player
+  camera += (player.speed - 4) * 0.4;
+  camera = Math.max(0,camera);
+
+  // AI racers
+  opponents.forEach(o => {
+    o.x += o.speed * 0.55;
+    if(o.x < camera) o.x = camera;
+  });
 
   // Obstacles
-  for (let o of obstacles) {
-    if (
-      bike.x + 20 > o.x &&
-      bike.x - 20 < o.x + o.w &&
-      bike.y + 10 > o.y
+  obstacles.forEach(o => {
+    if(
+      Math.abs((o.x-camera)-100) < 35 &&
+      Math.abs(player.y-340)<25
     ) {
-      bike.vx *= -0.4;
-      score = Math.max(0, score - 20);
+      player.speed *= 0.55;
     }
+  });
+
+  // Ramps
+  ramps.forEach(r => {
+    if(
+      Math.abs((r.x-camera)-100)<30 &&
+      !player.air &&
+      player.speed > 2
+    ) {
+      player.vy = -10;
+      player.air = true;
+    }
+  });
+
+  // Finish line
+  if(distance >= 400) {
+    gameOver = true;
+    won = true;
   }
 
-  camera = Math.max(0, bike.x - 250);
-
-  score += Math.max(0, bike.vx * 0.03);
-
-  if (bike.x < camera) bike.x = camera;
-
-  document.getElementById("score").textContent =
-    Math.floor(score);
-
   document.getElementById("speed").textContent =
-    Math.floor(Math.abs(bike.vx) * 10);
+    Math.floor(player.speed*10);
+
+  document.getElementById("distance").textContent =
+    Math.floor(distance);
+
+  let position = 1 + opponents.filter(o => o.x > camera+100).length;
+  document.getElementById("position").textContent =
+    Math.min(4,position);
 }
 
 function draw() {
-  ctx.clearRect(0,0,900,450);
+  ctx.clearRect(0,0,950,500);
 
   // Sky
-  ctx.fillStyle = "#87ceeb";
-  ctx.fillRect(0,0,900,450);
+  ctx.fillStyle = "#75d2ff";
+  ctx.fillRect(0,0,950,500);
 
   // Sun
   ctx.fillStyle = "#ffdf60";
   ctx.beginPath();
-  ctx.arc(770,75,38,0,Math.PI*2);
+  ctx.arc(820,75,45,0,Math.PI*2);
   ctx.fill();
 
-  // Background hills
-  ctx.fillStyle = "#75b96b";
-  for(let i=0;i<6;i++){
+  // Clouds
+  ctx.fillStyle = "white";
+  for(let i=0;i<5;i++) {
+    let x = (i*250-camera*0.2)%1100;
     ctx.beginPath();
-    ctx.arc(i*250-camera*0.2,340,130,Math.PI,0);
+    ctx.arc(x,100,22,0,Math.PI*2);
+    ctx.arc(x+25,90,28,0,Math.PI*2);
+    ctx.arc(x+50,105,20,0,Math.PI*2);
     ctx.fill();
   }
 
-  // Ground
-  ctx.fillStyle = "#bd854c";
-  ctx.fillRect(0,320,900,130);
-
-  ctx.fillStyle = "#48a64c";
-  ctx.fillRect(0,320,900,10);
-
-  // Ramps
-  for(let r of ramps){
-    ctx.fillStyle = "#444";
+  // Mountains
+  ctx.fillStyle = "#64a76b";
+  for(let i=0;i<6;i++) {
+    let x = i*240-camera*0.3;
     ctx.beginPath();
-    ctx.moveTo(r.x-camera,370);
-    ctx.lineTo(r.x+r.w-camera,370);
-    ctx.lineTo(r.x+r.w-camera,370-r.h);
-    ctx.closePath();
+    ctx.moveTo(x,350);
+    ctx.lineTo(x+120,180);
+    ctx.lineTo(x+240,350);
     ctx.fill();
+  }
 
-    ctx.strokeStyle = "#ddd";
-    ctx.lineWidth = 3;
+  // Track
+  ctx.fillStyle = "#a97843";
+  ctx.fillRect(0,150,950,270);
+
+  // Track lines
+  ctx.strokeStyle = "#e4c18a";
+  ctx.lineWidth = 3;
+  for(let y of [230,310,400]) {
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.lineTo(950,y);
     ctx.stroke();
   }
 
+  // Track ground
+  ctx.fillStyle = "#35a84a";
+  ctx.fillRect(0,420,950,80);
+
+  // Ramps
+  ramps.forEach(r => {
+    let x = r.x-camera;
+    if(x > -150 && x < 1000) {
+      ctx.fillStyle = "#555";
+      ctx.beginPath();
+      ctx.moveTo(x,420);
+      ctx.lineTo(x+r.w,420);
+      ctx.lineTo(x+r.w,350);
+      ctx.closePath();
+      ctx.fill();
+    }
+  });
+
   // Obstacles
-  for(let o of obstacles){
-    ctx.fillStyle = "#e53935";
-    ctx.fillRect(o.x-camera,o.y,o.w,o.h);
+  obstacles.forEach(o => {
+    let x=o.x-camera;
+    if(x > -50 && x < 1000) {
+      ctx.fillStyle="#ed3030";
+      ctx.fillRect(x,350,35,35);
+      ctx.fillStyle="white";
+      ctx.fillRect(x+8,358,19,7);
+    }
+  });
+
+  // Finish
+  let finish = 3400-camera;
+  if(finish > 0 && finish < 1000) {
+    ctx.fillStyle="white";
+    ctx.fillRect(finish,150,12,270);
+    for(let i=0;i<9;i++) {
+      ctx.fillStyle=i%2?"black":"white";
+      ctx.fillRect(finish,150+i*30,12,30);
+    }
   }
 
-  // Bike
-  drawBike();
+  // Opponents
+  opponents.forEach(o => {
+    let x=o.x-camera;
+    if(x>-100 && x<1000)
+      bike(x,o.y,o.color,0.85);
+  });
 
-  // Finish message
-  ctx.fillStyle = "white";
-  ctx.font = "18px Arial";
-  ctx.fillText("BMX PARK",20,30);
+  // Player
+  bike(100,player.y,"#00ff9d",1.1);
+
+  // Boost bar
+  ctx.fillStyle="black";
+  ctx.fillRect(20,20,160,18);
+  ctx.fillStyle="#35f5a1";
+  ctx.fillRect(22,22,156*(player.boost/100),14);
+  ctx.fillStyle="white";
+  ctx.font="14px Arial";
+  ctx.fillText("BOOST",20,55);
+
+  if(gameOver) {
+    ctx.fillStyle="rgba(0,0,0,0.75)";
+    ctx.fillRect(0,0,950,500);
+    ctx.textAlign="center";
+    ctx.fillStyle=won?"#35f5a1":"white";
+    ctx.font="bold 48px Arial";
+    ctx.fillText("🏆 RACE FINISHED!",475,220);
+    ctx.font="24px Arial";
+    ctx.fillStyle="white";
+    ctx.fillText("Distance: "+Math.floor(distance)+"m",475,270);
+    ctx.fillText("Press R to race again",475,320);
+    ctx.textAlign="left";
+  }
 }
 
-function loop(){
+function loop() {
   update();
   draw();
   requestAnimationFrame(loop);
