@@ -116,10 +116,17 @@
       object-fit: cover;
       transition: transform .55s cubic-bezier(.2,.8,.2,1), filter .35s;
       filter: contrast(1.08) brightness(.82) saturate(.72);
+      cursor: grab;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    #mapImage.dragging {
+      cursor: grabbing;
+      transition: none;
     }
     #mapImage.reveal {
       filter: none;
-      transform: scale(1) !important;
+      cursor: default;
     }
     .round-tag {
       position: absolute;
@@ -133,6 +140,43 @@
       font-weight: 900;
       letter-spacing: .12em;
       text-transform: uppercase;
+    }
+    .zoom-controls {
+      position: absolute;
+      z-index: 3;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      align-items: center;
+      border: 1px solid var(--line);
+      background: rgba(8,13,18,.92);
+      box-shadow: 0 8px 24px rgba(0,0,0,.28);
+    }
+    .zoom-controls button {
+      width: 42px;
+      height: 42px;
+      margin: 0;
+      border-right: 1px solid var(--line);
+      background: transparent;
+      color: var(--cream);
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+    .zoom-controls button:hover {
+      background: var(--panel-2);
+      color: var(--orange);
+    }
+    .zoom-controls button:last-child {
+      border-right: 0;
+      font-size: .68rem;
+    }
+    #zoomLevel {
+      min-width: 58px;
+      color: var(--muted);
+      font-size: .68rem;
+      font-weight: 900;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
     }
     .side {
       display: flex;
@@ -235,9 +279,15 @@
     </section>
 
     <section class="game">
-      <div class="stage">
+      <div class="stage" id="stage" tabindex="0" aria-label="Map image. Use the mouse wheel or zoom controls to zoom.">
         <div class="round-tag" id="roundTag">Location 1</div>
         <img id="mapImage" alt="A cropped floor-plan image from a random Rainbow Six Siege map">
+        <div class="zoom-controls" aria-label="Image zoom controls">
+          <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+          <span id="zoomLevel" aria-live="polite">100%</span>
+          <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+          <button id="zoomReset" type="button" aria-label="Reset zoom" title="Reset zoom">RESET</button>
+        </div>
       </div>
 
       <aside class="side">
@@ -293,6 +343,11 @@
     const streakEl = document.getElementById("streak");
     const roundTag = document.getElementById("roundTag");
     const image = document.getElementById("mapImage");
+    const stage = document.getElementById("stage");
+    const zoomOut = document.getElementById("zoomOut");
+    const zoomIn = document.getElementById("zoomIn");
+    const zoomReset = document.getElementById("zoomReset");
+    const zoomLevel = document.getElementById("zoomLevel");
     const form = document.getElementById("guessForm");
     const input = document.getElementById("guess");
     const submit = document.getElementById("submitGuess");
@@ -311,6 +366,90 @@
     let answered = false;
     let current = null;
     let pool = [];
+    let zoom = 1;
+    let panX = 0;
+    let panY = 0;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let panStartX = 0;
+    let panStartY = 0;
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function applyImageTransform() {
+      const maxPan = Math.max(0, (zoom - 1) * 180);
+      panX = clamp(panX, -maxPan, maxPan);
+      panY = clamp(panY, -maxPan, maxPan);
+      image.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      zoomLevel.textContent = `${Math.round(zoom * 100)}%`;
+      zoomOut.disabled = zoom <= 1;
+      zoomReset.disabled = zoom === 1 && panX === 0 && panY === 0;
+    }
+
+    function setZoom(nextZoom) {
+      zoom = clamp(nextZoom, 1, 3);
+      if (zoom === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      applyImageTransform();
+    }
+
+    zoomIn.addEventListener("click", () => setZoom(zoom + 0.25));
+    zoomOut.addEventListener("click", () => setZoom(zoom - 0.25));
+    zoomReset.addEventListener("click", () => setZoom(1));
+
+    stage.addEventListener("wheel", (event) => {
+      if (image.classList.contains("reveal")) return;
+      event.preventDefault();
+      setZoom(zoom + (event.deltaY < 0 ? 0.15 : -0.15));
+    }, { passive: false });
+
+    stage.addEventListener("pointerdown", (event) => {
+      if (zoom <= 1 || image.classList.contains("reveal") || event.target.closest(".zoom-controls")) return;
+      dragging = true;
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      panStartX = panX;
+      panStartY = panY;
+      image.classList.add("dragging");
+      stage.setPointerCapture(event.pointerId);
+    });
+
+    stage.addEventListener("pointermove", (event) => {
+      if (!dragging) return;
+      panX = panStartX + event.clientX - dragStartX;
+      panY = panStartY + event.clientY - dragStartY;
+      applyImageTransform();
+    });
+
+    function stopDragging(event) {
+      if (!dragging) return;
+      dragging = false;
+      image.classList.remove("dragging");
+      if (event && stage.hasPointerCapture(event.pointerId)) {
+        stage.releasePointerCapture(event.pointerId);
+      }
+    }
+
+    stage.addEventListener("pointerup", stopDragging);
+    stage.addEventListener("pointercancel", stopDragging);
+
+    stage.addEventListener("keydown", (event) => {
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        setZoom(zoom + 0.25);
+      } else if (event.key === "-") {
+        event.preventDefault();
+        setZoom(zoom - 0.25);
+      } else if (event.key === "0") {
+        event.preventDefault();
+        setZoom(1);
+      }
+    });
 
     function normalize(value) {
       return value.toLowerCase()
@@ -333,7 +472,10 @@
       image.classList.remove("reveal");
       image.style.opacity = "0";
       image.style.objectPosition = `${20 + Math.floor(Math.random() * 61)}% ${20 + Math.floor(Math.random() * 61)}%`;
-      image.style.transform = `scale(${1.18 + Math.random() * .35})`;
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      applyImageTransform();
       image.onload = () => { image.style.opacity = "1"; };
       image.onerror = () => {
         image.removeAttribute("src");
@@ -385,6 +527,7 @@
 
       answered = true;
       image.classList.add("reveal");
+      setZoom(1);
       input.disabled = true;
 
       if (correct) {
