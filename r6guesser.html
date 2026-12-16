@@ -273,7 +273,7 @@
 
   <main>
     <section class="hud" aria-label="Game status">
-      <div class="stat"><span class="stat-label">Round</span><span class="stat-value" id="round">1 / 5</span></div>
+      <div class="stat"><span class="stat-label">Round</span><span class="stat-value" id="round">1 / 10</span></div>
       <div class="stat"><span class="stat-label">Score</span><span class="stat-value" id="score">0000</span></div>
       <div class="stat"><span class="stat-label">Streak</span><span class="stat-value" id="streak">0</span></div>
     </section>
@@ -308,6 +308,7 @@
   <script>
     const RAW = "https://raw.githubusercontent.com/KonnerLester1015/R6GeoGuessr/main/blueprints/bluewhite/";
     const EXTRA_RAW = "https://raw.githubusercontent.com/Arbi8298/R6S-MAPS/main/public/";
+    const TOTAL_ROUNDS = 10;
     const maps = [
       ["BANK", ["Bank_1.jpg","Bank_2.jpg","Bank_3.jpg"]],
       ["BANK REWORK", ["Bank_RW_1.jpg","Bank_RW_2.jpg","Bank_RW_3.jpg"]],
@@ -467,12 +468,15 @@
     }
 
     function reshuffle() {
-      pool = [...maps].sort(() => Math.random() - 0.5);
+      pool = [...maps];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
     }
 
     function nextRound() {
-      if (round > 5) return;
-      if (pool.length === 0) reshuffle();
+      if (round > TOTAL_ROUNDS) return;
       current = pool.pop();
       answered = false;
       const [name, locations] = current;
@@ -494,7 +498,7 @@
       image.src = location.includes("/") && location.endsWith(".jpg")
         ? EXTRA_RAW + location
         : RAW + encodeURIComponent(location);
-      roundEl.textContent = `${round} / 5`;
+      roundEl.textContent = `${round} / ${TOTAL_ROUNDS}`;
       roundTag.textContent = `Location ${round}`;
       scoreEl.textContent = String(score).padStart(4, "0");
       streakEl.textContent = streak;
@@ -509,7 +513,7 @@
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (answered && round === 5) {
+      if (answered && round === TOTAL_ROUNDS) {
         round = 1;
         score = 0;
         streak = 0;
@@ -554,10 +558,10 @@
 
       scoreEl.textContent = String(score).padStart(4, "0");
       streakEl.textContent = streak;
-      submit.textContent = round === 5 ? "Finish match" : "Next location";
+      submit.textContent = round === TOTAL_ROUNDS ? "Finish match" : "Next location";
       submit.disabled = false;
 
-      if (round === 5) {
+      if (round === TOTAL_ROUNDS) {
         submit.textContent = "Play again";
         feedback.innerHTML += `<br><strong>Match complete — ${score} points</strong>`;
       }
