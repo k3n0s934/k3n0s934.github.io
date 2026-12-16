@@ -482,7 +482,8 @@
       const [name, locations] = current;
       const location = locations[Math.floor(Math.random() * locations.length)];
       image.classList.remove("reveal");
-      image.style.opacity = "0";
+      image.style.opacity = "1";
+      image.alt = "A cropped floor-plan image from a random Rainbow Six Siege map";
       image.style.objectPosition = `${20 + Math.floor(Math.random() * 61)}% ${20 + Math.floor(Math.random() * 61)}%`;
       zoom = 1;
       panX = 0;
@@ -490,11 +491,16 @@
       applyImageTransform();
       image.onload = () => { image.style.opacity = "1"; };
       image.onerror = () => {
-        image.removeAttribute("src");
         image.alt = "Location image unavailable";
         feedback.innerHTML = "<strong>Image unavailable</strong>This location image could not be loaded. Skip to continue.";
         submit.textContent = "Skip";
       };
+      feedback.className = "feedback";
+      feedback.textContent = "A random location is ready. Study the details and make your call.";
+      submit.textContent = "Submit guess";
+      submit.disabled = false;
+      input.disabled = false;
+      input.value = "";
       image.src = location.includes("/") && location.endsWith(".jpg")
         ? EXTRA_RAW + location
         : RAW + encodeURIComponent(location);
@@ -502,12 +508,6 @@
       roundTag.textContent = `Location ${round}`;
       scoreEl.textContent = String(score).padStart(4, "0");
       streakEl.textContent = streak;
-      feedback.className = "feedback";
-      feedback.textContent = "A random location is ready. Study the details and make your call.";
-      submit.textContent = "Submit guess";
-      submit.disabled = false;
-      input.disabled = false;
-      input.value = "";
       input.focus();
     }
 
@@ -567,6 +567,7 @@
       }
     });
 
+    reshuffle();
     nextRound();
   </script>
 </body>
