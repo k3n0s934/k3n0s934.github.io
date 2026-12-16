@@ -300,13 +300,14 @@
           <button id="submitGuess" type="submit">Submit guess</button>
         </form>
         <div class="feedback" id="feedback" aria-live="polite">A random location is ready. Study the details and make your call.</div>
-        <div class="map-list" id="mapCount">28 maps in rotation</div>
+        <div class="map-list" id="mapCount"></div>
       </aside>
     </section>
   </main>
 
   <script>
     const RAW = "https://raw.githubusercontent.com/KonnerLester1015/R6GeoGuessr/main/blueprints/bluewhite/";
+    const EXTRA_RAW = "https://raw.githubusercontent.com/Arbi8298/R6S-MAPS/main/public/";
     const maps = [
       ["BANK", ["Bank_1.jpg","Bank_2.jpg","Bank_3.jpg"]],
       ["BANK REWORK", ["Bank_RW_1.jpg","Bank_RW_2.jpg","Bank_RW_3.jpg"]],
@@ -317,6 +318,7 @@
       ["COASTLINE", ["Coastline_1.jpg","Coastline_2.jpg"]],
       ["CONSULATE", ["Consulate_1.jpg","Consulate_2.jpg","Consulate_3.jpg"]],
       ["CONSULATE REWORK", ["Consulate_RW_1.jpg","Consulate_RW_2.jpg","Consulate_RW_3.jpg"]],
+      ["EMERALD PLAINS", ["emerald_plains/emerald_plains_1f.jpg","emerald_plains/emerald_plains_2f.jpg","emerald_plains/emerald_plains_roof.jpg"]],
       ["FAVELA", ["Favela_1.jpg","Favela_2.jpg","Favela_3.jpg"]],
       ["FORTRESS", ["Fortress_1.jpg","Fortress_2.jpg"]],
       ["HEREFORD BASE", ["Hereford_1.jpg","Hereford_2.jpg","Hereford_3.jpg","Hereford_4.jpg"]],
@@ -324,6 +326,7 @@
       ["HOUSE REWORK", ["House_RW_1.jpg","House_RW_2.jpg","House_RW_3.jpg"]],
       ["KAFE DOSTOYEVSKY", ["Kafe_1.jpg","Kafe_2.jpg","Kafe_3.jpg"]],
       ["KANAL", ["Kanal_1.jpg","Kanal_2.jpg","Kanal_3.jpg"]],
+      ["LAIR", ["lair/lair_1f.jpg","lair/lair_2f.jpg","lair/lair_basement.jpg","lair/lair_roof.jpg"]],
       ["NIGHTHAVEN LABS", ["Nighthaven_1.jpg","Nighthaven_2.jpg","Nighthaven_3.jpg"]],
       ["OREGON", ["Oregon_1.jpg","Oregon_2.jpg","Oregon_3.jpg"]],
       ["OREGON REWORK", ["Oregon_RW_1.jpg","Oregon_RW_2.jpg","Oregon_RW_3.jpg"]],
@@ -332,6 +335,8 @@
       ["PRESIDENTIAL PLANE", ["Plane_1.jpg","Plane_2.jpg","Plane_3.jpg"]],
       ["SKYSCRAPER", ["Skyscraper_1.jpg","Skyscraper_2.jpg"]],
       ["SKYSCRAPER REWORK", ["Skyscraper_RW_1.jpg","Skyscraper_RW_2.jpg"]],
+      ["STADIUM ALPHA", ["stadium_2020/StadiumA_01.jpg","stadium_2020/StadiumA_02.jpg","stadium_2020/StadiumA_03.jpg","stadium_2020/StadiumA_04.jpg","stadium_2020/StadiumA_05.jpg"]],
+      ["STADIUM BRAVO", ["stadium_bravo/stadium_bravo_1f.jpg","stadium_bravo/stadium_bravo_2f.jpg","stadium_bravo/stadium_bravo_basement.jpg","stadium_bravo/stadium_bravo_roof.jpg"]],
       ["THEME PARK", ["Themepark_1.jpg","Themepark_2.jpg"]],
       ["TOWER", ["Tower_1.jpg","Tower_2.jpg"]],
       ["VILLA", ["Villa_1.jpg","Villa_2.jpg","Villa_3.jpg"]],
@@ -353,6 +358,9 @@
     const submit = document.getElementById("submitGuess");
     const feedback = document.getElementById("feedback");
     const datalist = document.getElementById("mapNames");
+    const mapCount = document.getElementById("mapCount");
+
+    mapCount.textContent = `${maps.length} maps in rotation`;
 
     maps.forEach(([name]) => {
       const option = document.createElement("option");
@@ -483,7 +491,9 @@
         feedback.innerHTML = "<strong>Image unavailable</strong>This location image could not be loaded. Skip to continue.";
         submit.textContent = "Skip";
       };
-      image.src = RAW + encodeURIComponent(location);
+      image.src = location.includes("/") && location.endsWith(".jpg")
+        ? EXTRA_RAW + location
+        : RAW + encodeURIComponent(location);
       roundEl.textContent = `${round} / 5`;
       roundTag.textContent = `Location ${round}`;
       scoreEl.textContent = String(score).padStart(4, "0");
